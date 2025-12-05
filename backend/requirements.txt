@@ -1,0 +1,10 @@
+Django>=5.0
+psycopg2-binary
+django-cors-headers
+authlib
+requests
+python-dotenv
+djangorestframework
+drf-spectacular
+pypdf
+django-fernet-fields
