@@ -25,8 +25,10 @@ services:
       - "8000:8000"
     depends_on:
       - db
+      - ai-service
     environment:
       - DATABASE_URL=postgres://postgres:postgres@db:5432/adultingos
+      - AI_SERVICE_URL=http://ai-service:8001
     networks:
       - adultingos-net
 
@@ -48,8 +50,8 @@ services:
     volumes:
       - ./frontend:/app
     ports:
-      - "3000:3000"
-    command: npm start
+      - "5173:5173"
+    command: npm run dev -- --host
     networks:
       - adultingos-net
 

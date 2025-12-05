@@ -1,7 +1,35 @@
 import io
+import requests
+from django.conf import settings
 from pypdf import PdfReader, PdfWriter
 from django.core.files.storage import default_storage
 from .models import UserSubmission, PDFFieldMapping
+
+class AIServiceClient:
+    """
+    Client for interacting with the AI Microservice.
+    """
+    def __init__(self):
+        self.base_url = settings.AI_SERVICE_URL
+
+    def analyze_document(self, file_obj) -> dict:
+        """
+        Sends a file to the AI service for OCR and analysis.
+        Returns the JSON response from the service.
+        """
+        url = f"{self.base_url}/analyze"
+        
+        # Prepare the file for upload
+        # file_obj is expected to be a Django UploadedFile
+        files = {'file': (file_obj.name, file_obj, file_obj.content_type)}
+        
+        try:
+            response = requests.post(url, files=files, timeout=30)
+            response.raise_for_status()
+            return response.json()
+        except requests.RequestException as e:
+            # Log the error or re-raise a specific exception
+            raise Exception(f"AI Service Error: {str(e)}")
 
 def generate_pdf(submission: UserSubmission) -> bytes:
     """

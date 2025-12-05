@@ -1,19 +1,19 @@
 # Project Brief: AdultingOS V2
 
 ## Purpose
-A fresh implementation of the AdultingOS platform, designed to assist young adults with life administrative tasks, benefits discovery, and financial planning via an AI-enhanced interface.
+A fresh implementation of the AdultingOS platform, currently focused on an **AI-driven document assistant**. This tool simplifies government forms through automated completion, plain language explanations, and OCR document analysis.
 
 ## Goals
-- **Robust Backend**: Django REST Framework (DRF) for core business logic, user management, and data persistence (PostgreSQL).
-- **AI Integration**: Dedicated FastAPI microservice for the "Conversational Guidance Navigator" and "Document Intelligence Hub".
-- **Cross-Platform Frontend**: React Native (Mobile First) and/or React (Web) - focusing on a "Steel Thread" integration first.
-- **DevEx**: Fully containerized environment using Docker Compose for easy local development.
+- **Robust Backend**: Django REST Framework (DRF) for core business logic and data persistence.
+- **AI Integration**: FastAPI microservice for OCR, document analysis, and plain language generation.
+- **Modern Frontend**: React (Vite) for a responsive, guided user experience.
+- **DevEx**: Fully containerized environment using Docker Compose.
 
-## Strategy (Restart)
-This project is a reboot of the original `adulting-os-dockerized`. The goal is to implement the features cleanly, following the "Project Workflow and Implementation Plan" starting from Phase 1 (Foundation).
+## Core Features (Current Focus)
+1.  **Automated Form Completion**: Wizard-style workflows that map to official PDF forms.
+2.  **Plain Language Explanations**: AI-driven simplification of complex terms and instructions.
+3.  **Document Upload & OCR**: Uploading documents (IDs, etc.) to auto-fill form data.
+4.  **Real-time Validation**: Immediate feedback to ensure data accuracy.
 
-## Core Features (Planned)
-1. **User Identity**: Secure auth (Register/Login/Profile).
-2. **Document Hub**: OCR/NER pipeline for processing user documents (W-2, etc.).
-3. **Benefits Forecaster**: Rules/ML engine to predict eligibility.
-4. **Assistant**: Chatbot for guidance.
+## Strategy
+This project is a reboot of the original `adulting-os-dockerized`. The immediate priority is the **AI Document Assistant** workflow, ensuring users can easily navigate, understand, and complete complex government documentation.
