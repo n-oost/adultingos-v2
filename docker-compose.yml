@@ -41,6 +41,8 @@ services:
       - ./ai-service:/app
     ports:
       - "8001:8001"
+    environment:
+      - GOOGLE_API_KEY=AIzaSyA7FBjNQKAl_7D_pRr9AhJwbxFF3bi9qeY
     networks:
       - adultingos-net
 

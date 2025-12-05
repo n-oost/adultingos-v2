@@ -1,5 +1,6 @@
 import io
 import requests
+import json
 from django.conf import settings
 from pypdf import PdfReader, PdfWriter
 from django.core.files.storage import default_storage
@@ -19,17 +20,43 @@ class AIServiceClient:
         """
         url = f"{self.base_url}/analyze"
         
-        # Prepare the file for upload
-        # file_obj is expected to be a Django UploadedFile
         files = {'file': (file_obj.name, file_obj, file_obj.content_type)}
         
         try:
-            response = requests.post(url, files=files, timeout=30)
+            response = requests.post(url, files=files, timeout=60)
             response.raise_for_status()
             return response.json()
         except requests.RequestException as e:
-            # Log the error or re-raise a specific exception
             raise Exception(f"AI Service Error: {str(e)}")
+
+def fill_pdf_document(file_obj, field_data: dict) -> bytes:
+    """
+    Fills a provided PDF file object with the given field data.
+    Returns the filled PDF as bytes.
+    """
+    try:
+        reader = PdfReader(file_obj)
+        writer = PdfWriter()
+        
+        writer.append_pages_from_reader(reader)
+        # Ensure root dictionary (including AcroForm) is preserved
+        writer.clone_reader_document_root(reader)
+
+        # Check if the PDF has a form structure before attempting to fill
+        if "/AcroForm" in writer.root_object:
+            for page in writer.pages:
+                writer.update_page_form_field_values(page, field_data)
+        else:
+            # If no AcroForm, we can't fill it using standard methods.
+            # We return the PDF as-is (or with whatever pages were copied).
+            # In a real app, we might want to raise a specific warning or try text overlay.
+            pass
+
+        output_stream = io.BytesIO()
+        writer.write(output_stream)
+        return output_stream.getvalue()
+    except Exception as e:
+        raise Exception(f"Failed to fill PDF: {str(e)}")
 
 def generate_pdf(submission: UserSubmission) -> bytes:
     """

@@ -5,3 +5,4 @@ pytesseract
 Pillow
 pypdf
 cryptography
+google-generativeai
