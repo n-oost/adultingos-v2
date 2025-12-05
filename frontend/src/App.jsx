@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import './App.css'
+import DocumentAnalyzer from './components/DocumentAnalyzer'
 
 function App() {
   const handleLogin = () => {
@@ -18,6 +19,8 @@ function App() {
           Secure authentication powered by OAuth 2.0
         </p>
       </div>
+      
+      <DocumentAnalyzer />
     </>
   )
 }
