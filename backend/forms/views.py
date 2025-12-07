@@ -7,6 +7,7 @@ from django.http import HttpResponse
 from .models import GovernmentForm, UserSubmission
 from .serializers import GovernmentFormSerializer, UserSubmissionSerializer
 from .services import generate_pdf, AIServiceClient, fill_pdf_document
+from users.models import UserProfile
 import json
 import traceback
 
@@ -59,21 +60,33 @@ class AnalyzeDocumentView(views.APIView):
         if not file_obj:
             return Response({"error": "No file provided"}, status=status.HTTP_400_BAD_REQUEST)
 
-        # Mock User Profile (In production, fetch this from request.user.profile)
-        user_profile = {
-            "first_name": "Noah",
-            "last_name": "Oost",
-            "full_name": "Noah Oost",
-            "email": "noah@example.com",
-            "phone_number": "555-0123",
-            "address": "123 Maple Street, Toronto, ON",
-            "city": "Toronto",
-            "province": "Ontario",
-            "postal_code": "M5V 2T6",
-            "country": "Canada",
-            "date_of_birth": "1995-05-15",
-            "social_insurance_number": "123 456 789"
-        }
+        # Retrieve User Profile
+        user_profile_data = {}
+        if request.user.is_authenticated:
+            try:
+                profile = request.user.profile
+                user_profile_data = {
+                    "first_name": request.user.first_name,
+                    "last_name": request.user.last_name,
+                    "full_name": f"{request.user.first_name} {request.user.last_name}".strip(),
+                    "email": request.user.email,
+                    "phone_number": profile.phone_number,
+                    "address": profile.address,
+                    "city": profile.city,
+                    "province": profile.province,
+                    "postal_code": profile.postal_code,
+                    "country": profile.country,
+                    "date_of_birth": str(profile.date_of_birth) if profile.date_of_birth else "",
+                    "social_insurance_number": profile.social_insurance_number
+                }
+            except UserProfile.DoesNotExist:
+                pass 
+        else:
+            # Fallback/Mock for guest users
+            user_profile_data = {
+                "first_name": "Guest", 
+                "last_name": "User"
+            }
 
         client = AIServiceClient()
         try:
@@ -86,9 +99,21 @@ class AnalyzeDocumentView(views.APIView):
             
             for field in fields:
                 key = field.get('key', '')
-                # Simple exact match on keys (can be improved with fuzzy matching)
-                val = user_profile.get(key)
+                # Try exact match
+                val = user_profile_data.get(key)
                 
+                # Try basic fuzzy match if exact match fails
+                if not val:
+                    k_lower = key.lower()
+                    if "first" in k_lower or "given" in k_lower: val = user_profile_data.get('first_name')
+                    elif "last" in k_lower or "surname" in k_lower or "family" in k_lower: val = user_profile_data.get('last_name')
+                    elif "birth" in k_lower: val = user_profile_data.get('date_of_birth')
+                    elif "address" in k_lower: val = user_profile_data.get('address')
+                    elif "city" in k_lower: val = user_profile_data.get('city')
+                    elif "sin" in k_lower or "social" in k_lower: val = user_profile_data.get('social_insurance_number')
+                    elif "phone" in k_lower: val = user_profile_data.get('phone_number')
+                    elif "email" in k_lower: val = user_profile_data.get('email')
+
                 field_data = {
                     "label": field.get('label'),
                     "key": key,

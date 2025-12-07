@@ -21,3 +21,8 @@ Thumbs.db
 # IDE
 .vscode/
 .idea/
+
+# Editor specific temp files
+*.swp
+*.swo
+.env.save
