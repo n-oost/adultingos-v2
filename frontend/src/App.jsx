@@ -103,41 +103,49 @@ const Home = () => {
                     </Link>
                 </div>
             ) : (
-                <>
-                    <div className="features-grid" style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '2rem', marginBottom: '4rem'}}>
-                        <FeatureCard 
-                            title="Smart Auto-fill" 
-                            desc="Upload any form and let our AI fill it with your profile data automatically."
-                        />
-                        <FeatureCard 
-                            title="Plain Language" 
-                            desc="We translate complex legalese into simple, easy-to-understand summaries."
-                        />
-                        <FeatureCard 
-                            title="Secure Profile" 
-                            desc="Your data is encrypted and stored securely. You control what you share."
-                        />
-                    </div>
-
-                    <div className="card" style={{padding: '2rem', backgroundColor: '#f8f9fa', borderRadius: '12px', display: 'inline-block'}}>
-                        <h3 style={{marginTop: 0}}>Get Started</h3>
+                <div style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    minHeight: '50vh'
+                }}>
+                    <div className="card" style={{
+                        padding: '3rem', 
+                        backgroundColor: '#fff', 
+                        borderRadius: '16px', 
+                        boxShadow: '0 10px 25px rgba(0,0,0,0.05)',
+                        maxWidth: '400px',
+                        width: '100%'
+                    }}>
+                        <h3 style={{marginTop: 0, fontSize: '1.5rem', color: '#2c3e50'}}>Welcome Back</h3>
+                        <p style={{color: '#7f8c8d', marginBottom: '2rem'}}>Sign in to access your secure documents and personalized assistant.</p>
+                        
                         <button 
                             onClick={handleLogin}
                             style={{
-                                backgroundColor: '#3498db',
+                                backgroundColor: '#4285F4', // Google Blue
                                 color: 'white',
                                 border: 'none',
                                 padding: '1rem 2rem',
                                 fontSize: '1.1rem',
-                                borderRadius: '6px',
+                                borderRadius: '8px',
                                 cursor: 'pointer',
-                                marginTop: '1rem'
+                                width: '100%',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                gap: '10px',
+                                fontWeight: '500'
                             }}
                         >
+                            <span style={{backgroundColor: 'white', borderRadius: '4px', padding: '2px', display: 'flex'}}>
+                                <img src="https://upload.wikimedia.org/wikipedia/commons/5/53/Google_%22G%22_Logo.svg" alt="G" width="18" height="18"/>
+                            </span>
                             Login with Google
                         </button>
                     </div>
-                </>
+                </div>
             )}
         </div>
     );
