@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { BrowserRouter as Router, Routes, Route, Navigate, Link } from 'react-router-dom';
 import './App.css'
 import Navbar from './components/Navbar';
 import DocumentAnalyzer from './components/DocumentAnalyzer'
 import UserProfile from './components/UserProfile'
 import FormWizard from './components/FormWizard'; // Import FormWizard
+import QuizTaker from './components/QuizTaker'; // Import QuizTaker
 
 function App() {
   return (
@@ -15,8 +16,9 @@ function App() {
                 <Routes>
                     <Route path="/" element={<Home />} />
                     <Route path="/profile" element={<UserProfile />} />
-                    <Route path="/analyze-document" element={<DocumentAnalyzer />} /> {/* Updated route */}
-                    <Route path="/forms/:formId" element={<FormWizard />} /> {/* New FormWizard route */}
+                    <Route path="/analyze-document" element={<DocumentAnalyzer />} />
+                    <Route path="/forms/:formId" element={<FormWizard />} />
+                    <Route path="/quiz/:slug" element={<QuizTaker />} /> {/* New Quiz route */}
                     <Route path="*" element={<Navigate to="/" />} />
                 </Routes>
             </main>
@@ -26,6 +28,28 @@ function App() {
 }
 
 const Home = () => {
+    const [user, setUser] = useState(null);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        const checkAuth = async () => {
+            try {
+                const response = await fetch('http://localhost:8000/auth/profile/', {
+                    credentials: 'include'
+                });
+                if (response.ok) {
+                    const data = await response.json();
+                    setUser(data);
+                }
+            } catch (err) {
+                console.log("Not logged in");
+            } finally {
+                setLoading(false);
+            }
+        };
+        checkAuth();
+    }, []);
+
     const handleLogin = () => {
         window.location.href = 'http://localhost:8000/auth/login/';
     };
@@ -37,49 +61,111 @@ const Home = () => {
                 Your AI-powered assistant for navigating Canadian government forms.
             </p>
             
-            <div className="features-grid" style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '2rem', marginBottom: '4rem'}}>
-                <FeatureCard 
-                    title="Smart Auto-fill" 
-                    desc="Upload any form and let our AI fill it with your profile data automatically."
-                />
-                <FeatureCard 
-                    title="Plain Language" 
-                    desc="We translate complex legalese into simple, easy-to-understand summaries."
-                />
-                <FeatureCard 
-                    title="Secure Profile" 
-                    desc="Your data is encrypted and stored securely. You control what you share."
-                />
-            </div>
+            {loading ? (
+                <p>Loading...</p>
+            ) : user ? (
+                <div className="dashboard-grid" style={{
+                    display: 'grid', 
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', 
+                    gap: '2rem', 
+                    marginBottom: '4rem',
+                    maxWidth: '1000px',
+                    margin: '0 auto'
+                }}>
+                    {/* Card 1: Assistant */}
+                    <Link to="/analyze-document" style={{textDecoration: 'none'}}>
+                        <div style={styles.dashboardCard}>
+                            <div style={{fontSize: '3rem', marginBottom: '1rem'}}>📄</div>
+                            <h3 style={{color: '#2c3e50', marginTop: 0}}>Smart Assistant</h3>
+                            <p style={{color: '#7f8c8d'}}>Upload a form or ID to auto-fill your details instantly.</p>
+                            <span style={styles.cardAction}>Launch Assistant &rarr;</span>
+                        </div>
+                    </Link>
 
-            <div className="card" style={{padding: '2rem', backgroundColor: '#f8f9fa', borderRadius: '12px', display: 'inline-block'}}>
-                <h3 style={{marginTop: 0}}>Get Started</h3>
-                <button 
-                    onClick={handleLogin}
-                    style={{
-                        backgroundColor: '#3498db',
-                        color: 'white',
-                        border: 'none',
-                        padding: '1rem 2rem',
-                        fontSize: '1.1rem',
-                        borderRadius: '6px',
-                        cursor: 'pointer',
-                        marginTop: '1rem'
-                    }}
-                >
-                    Login with Google
-                </button>
-            </div>
+                    {/* Card 2: Quiz */}
+                    <Link to="/quiz/passport-check" style={{textDecoration: 'none'}}>
+                        <div style={styles.dashboardCard}>
+                            <div style={{fontSize: '3rem', marginBottom: '1rem'}}>🧭</div>
+                            <h3 style={{color: '#2c3e50', marginTop: 0}}>Form Discovery</h3>
+                            <p style={{color: '#7f8c8d'}}>Don't know what you need? Take the quiz to find out.</p>
+                            <span style={{...styles.cardAction, color: '#e67e22'}}>Start Quiz &rarr;</span>
+                        </div>
+                    </Link>
 
-            <div style={{marginTop: '3rem'}}>
-                <h3>Test Guided Workflow</h3>
-                <Link to="/forms/TEST001" style={{textDecoration: 'none', color: '#3498db', fontSize: '1.1rem', fontWeight: 'bold'}}>
-                    Go to Dummy Form (TEST001)
-                </Link>
-            </div>
+                    {/* Card 3: Profile */}
+                    <Link to="/profile" style={{textDecoration: 'none'}}>
+                        <div style={styles.dashboardCard}>
+                            <div style={{fontSize: '3rem', marginBottom: '1rem'}}>👤</div>
+                            <h3 style={{color: '#2c3e50', marginTop: 0}}>My Profile</h3>
+                            <p style={{color: '#7f8c8d'}}>Manage your encrypted personal data and saved forms.</p>
+                            <span style={{...styles.cardAction, color: '#8e44ad'}}>View Profile &rarr;</span>
+                        </div>
+                    </Link>
+                </div>
+            ) : (
+                <>
+                    <div className="features-grid" style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '2rem', marginBottom: '4rem'}}>
+                        <FeatureCard 
+                            title="Smart Auto-fill" 
+                            desc="Upload any form and let our AI fill it with your profile data automatically."
+                        />
+                        <FeatureCard 
+                            title="Plain Language" 
+                            desc="We translate complex legalese into simple, easy-to-understand summaries."
+                        />
+                        <FeatureCard 
+                            title="Secure Profile" 
+                            desc="Your data is encrypted and stored securely. You control what you share."
+                        />
+                    </div>
+
+                    <div className="card" style={{padding: '2rem', backgroundColor: '#f8f9fa', borderRadius: '12px', display: 'inline-block'}}>
+                        <h3 style={{marginTop: 0}}>Get Started</h3>
+                        <button 
+                            onClick={handleLogin}
+                            style={{
+                                backgroundColor: '#3498db',
+                                color: 'white',
+                                border: 'none',
+                                padding: '1rem 2rem',
+                                fontSize: '1.1rem',
+                                borderRadius: '6px',
+                                cursor: 'pointer',
+                                marginTop: '1rem'
+                            }}
+                        >
+                            Login with Google
+                        </button>
+                    </div>
+                </>
+            )}
         </div>
     );
 }
+
+const styles = {
+    dashboardCard: {
+        padding: '2rem', 
+        border: '1px solid #eee', 
+        borderRadius: '12px', 
+        textAlign: 'center',
+        backgroundColor: '#fff',
+        boxShadow: '0 4px 6px rgba(0,0,0,0.05)',
+        transition: 'transform 0.2s',
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        cursor: 'pointer'
+    },
+    cardAction: {
+        display: 'inline-block',
+        marginTop: '1.5rem',
+        color: '#3498db',
+        fontWeight: 'bold',
+        fontSize: '1rem'
+    }
+};
 
 const FeatureCard = ({ title, desc }) => (
     <div style={{padding: '1.5rem', border: '1px solid #eee', borderRadius: '8px', textAlign: 'left'}}>

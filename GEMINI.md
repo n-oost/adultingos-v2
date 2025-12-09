@@ -17,8 +17,10 @@ This document provides essential context and guidelines for the Gemini CLI agent
     -   **Package Manager:** npm
     -   **Key Files:** `frontend/src/App.jsx`
 -   **AI Service:** `ai-service/`
-    -   **Framework:** FastAPI (implied by `docker-compose.yml`)
-    -   **Dependencies:** Managed by `ai-service/requirements.txt` (currently empty)
+    -   **Framework:** FastAPI (Python 3.11-slim Docker image)
+    -   **Dependencies:** Managed by `ai-service/requirements.txt`
+    -   **OCR:** Tesseract-OCR (installed in Dockerfile)
+    -   **LLM:** Google Gemini 2.5 Flash
 -   **Database:** PostgreSQL (`db` service in `docker-compose.yml`)
 
 ## Key Commands & Workflows
@@ -35,6 +37,11 @@ This document provides essential context and guidelines for the Gemini CLI agent
     cd frontend
     npm run dev
     ```
+3.  **AI Service (FastAPI):**
+    Best run via Docker Compose due to dependencies.
+    ```bash
+    docker-compose up ai-service
+    ```
 
 ### Environment Setup
 
@@ -49,6 +56,14 @@ This document provides essential context and guidelines for the Gemini CLI agent
 -   The backend handles the OAuth flow, redirecting users to Google and processing the callback.
 -   User information is stored in the Django session upon successful authentication.
 -   CORS is configured to allow communication between the frontend (port 5173) and backend (port 8000).
+
+## Recent Architecture Updates (Dec 2025)
+
+-   **Smart Form Filler:** The project now includes a document analysis feature (`frontend/src/components/DocumentAnalyzer.jsx`) that uses the AI Service to extract data from uploaded PDFs/Images and map them to user profile fields.
+-   **AI Service Stability:** The `ai-service` Docker configuration was updated to remove the `--reload` flag to prevent crash loops and ensure `tesseract-ocr` is properly installed. `python-dotenv` was removed to simplify dependency management in Docker.
+-   **Data Validation:** The backend (`backend/users/serializers.py`) enforces strict `YYYY-MM-DD` date formatting. The AI Service prompt was updated to normalize dates to this format automatically.
+-   **Frontend Error Handling:** `UserProfile.jsx` and `DocumentAnalyzer.jsx` now parse and display specific validation errors from the backend instead of generic messages.
+-   **Styling:** Fixed a "white text on white background" issue in `DocumentAnalyzer.jsx` by overriding global dark mode styles.
 
 ## Behavioral Guidelines for Gemini
 
