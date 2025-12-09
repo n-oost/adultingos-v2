@@ -4,8 +4,8 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.parsers import MultiPartParser, FormParser
 from django.http import HttpResponse
-from .models import GovernmentForm, UserSubmission
-from .serializers import GovernmentFormSerializer, UserSubmissionSerializer
+from .models import GovernmentForm, UserSubmission, Section
+from .serializers import GovernmentFormSerializer, UserSubmissionSerializer, SectionSerializer # Import SectionSerializer
 from .services import generate_pdf, AIServiceClient, fill_pdf_document
 from users.models import UserProfile
 import json
@@ -19,13 +19,28 @@ class GovernmentFormViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = GovernmentFormSerializer
     permission_classes = [AllowAny]
 
+    @action(detail=True, methods=['get'], url_path='sections/(?P<section_order>[^/.]+)')
+    def retrieve_section(self, request, pk=None, section_order=None):
+        """
+        Retrieves a specific section of a GovernmentForm by its order.
+        """
+        try:
+            form = self.get_object() # This gets the GovernmentForm instance
+            section = form.sections.get(order=section_order)
+            serializer = SectionSerializer(section)
+            return Response(serializer.data)
+        except GovernmentForm.DoesNotExist:
+            return Response({"detail": "Form not found."}, status=status.HTTP_404_NOT_FOUND)
+        except Section.DoesNotExist:
+            return Response({"detail": f"Section with order {section_order} not found in this form."}, status=status.HTTP_404_NOT_FOUND)
+
 class UserSubmissionViewSet(viewsets.ModelViewSet):
     """
     ViewSet for creating and managing user submissions.
     """
     queryset = UserSubmission.objects.all()
     serializer_class = UserSubmissionSerializer
-    permission_classes = [AllowAny] # TODO: Switch to IsAuthenticated for prod
+    permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
         # Filter submissions by the current user if authenticated

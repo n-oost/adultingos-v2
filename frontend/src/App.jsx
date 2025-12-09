@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, Link } from 'react-router-dom';
 import './App.css'
 import Navbar from './components/Navbar';
 import DocumentAnalyzer from './components/DocumentAnalyzer'
 import UserProfile from './components/UserProfile'
+import FormWizard from './components/FormWizard'; // Import FormWizard
 
 function App() {
   return (
@@ -14,7 +15,8 @@ function App() {
                 <Routes>
                     <Route path="/" element={<Home />} />
                     <Route path="/profile" element={<UserProfile />} />
-                    <Route path="/documents" element={<DocumentAnalyzer />} />
+                    <Route path="/analyze-document" element={<DocumentAnalyzer />} /> {/* Updated route */}
+                    <Route path="/forms/:formId" element={<FormWizard />} /> {/* New FormWizard route */}
                     <Route path="*" element={<Navigate to="/" />} />
                 </Routes>
             </main>
@@ -67,6 +69,13 @@ const Home = () => {
                 >
                     Login with Google
                 </button>
+            </div>
+
+            <div style={{marginTop: '3rem'}}>
+                <h3>Test Guided Workflow</h3>
+                <Link to="/forms/TEST001" style={{textDecoration: 'none', color: '#3498db', fontSize: '1.1rem', fontWeight: 'bold'}}>
+                    Go to Dummy Form (TEST001)
+                </Link>
             </div>
         </div>
     );

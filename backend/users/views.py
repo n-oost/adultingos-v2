@@ -42,8 +42,57 @@ def callback(request):
             'last_name': user_info.get('family_name', '')
         })
         
-        # Log the user in (creates Django session)
+        # Log the user in
         django_login(request, user)
+
+        # --- Attempt to fetch extra profile data from People API ---
+        try:
+            # We need to make a separate call to the People API
+            resp = oauth.google.get(
+                'https://people.googleapis.com/v1/people/me?personFields=phoneNumbers,birthdays,addresses',
+                token=token
+            )
+            if resp.status_code == 200:
+                people_data = resp.json()
+                profile, _ = UserProfile.objects.get_or_create(user=user)
+                updated = False
+
+                # 1. Phone Number
+                if not profile.phone_number:
+                    phones = people_data.get('phoneNumbers', [])
+                    if phones:
+                        profile.phone_number = phones[0].get('value')
+                        updated = True
+                
+                # 2. Date of Birth
+                if not profile.date_of_birth:
+                    birthdays = people_data.get('birthdays', [])
+                    if birthdays:
+                        # Google returns {year, month, day}
+                        date_obj = birthdays[0].get('date', {})
+                        if date_obj.get('year') and date_obj.get('month') and date_obj.get('day'):
+                            profile.date_of_birth = f"{date_obj['year']}-{date_obj['month']}-{date_obj['day']}"
+                            updated = True
+
+                # 3. Address
+                if not profile.address: # Only fill if empty to avoid overwriting user edits
+                    addresses = people_data.get('addresses', [])
+                    if addresses:
+                        addr = addresses[0]
+                        profile.address = addr.get('streetAddress', '')
+                        profile.city = addr.get('city', '')
+                        profile.province = addr.get('region', '')
+                        profile.postal_code = addr.get('postalCode', '')
+                        profile.country = addr.get('country', 'Canada')
+                        updated = True
+                
+                if updated:
+                    profile.save()
+                    print(f"Updated profile for {email} from Google data")
+
+        except Exception as e:
+            print(f"Failed to fetch People API data: {e}")
+        # -----------------------------------------------------------
         
         # Redirect to frontend
         frontend_url = os.getenv('FRONTEND_URL', 'http://localhost:5173')

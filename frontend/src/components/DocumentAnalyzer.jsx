@@ -3,7 +3,8 @@ import React, { useState } from 'react';
 const DocumentAnalyzer = () => {
     const [file, setFile] = useState(null);
     const [result, setResult] = useState(null);
-    const [formValues, setFormValues] = useState({}); // Track current form values
+    const [formValues, setFormValues] = useState({}); 
+    const [validationErrors, setValidationErrors] = useState({});
     const [loading, setLoading] = useState(false);
     const [generating, setGenerating] = useState(false);
     const [error, setError] = useState(null);
@@ -13,6 +14,7 @@ const DocumentAnalyzer = () => {
         setError(null);
         setResult(null);
         setFormValues({});
+        setValidationErrors({});
     };
 
     const handleAnalyze = async () => {
@@ -57,15 +59,63 @@ const DocumentAnalyzer = () => {
         }
     };
 
-    const handleInputChange = (key, value) => {
+    const validateField = (key, value, label) => {
+        let errorMsg = "";
+        const lowerKey = key.toLowerCase();
+        const lowerLabel = label ? label.toLowerCase() : "";
+
+        // Basic Validation Rules
+        if (lowerKey.includes('sin') || lowerLabel.includes('social insurance')) {
+            const cleanSIN = value.replace(/\D/g, '');
+            if (value && cleanSIN.length !== 9) {
+                errorMsg = "SIN must be exactly 9 digits.";
+            }
+        }
+        
+        if (lowerKey.includes('date') || lowerLabel.includes('date') || lowerLabel.includes('dob')) {
+            if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+                 errorMsg = "Use YYYY-MM-DD format.";
+            }
+        }
+
+        if (lowerKey.includes('phone') || lowerLabel.includes('phone')) {
+             const cleanPhone = value.replace(/\D/g, '');
+             if (value && cleanPhone.length < 10) {
+                 errorMsg = "Phone number seems too short.";
+             }
+        }
+        
+        if (lowerKey.includes('email') || lowerLabel.includes('email')) {
+            if (value && !/\S+@\S+\.\S+/.test(value)) {
+                errorMsg = "Invalid email format.";
+            }
+        }
+
+        return errorMsg;
+    };
+
+    const handleInputChange = (key, value, label) => {
         setFormValues(prev => ({
             ...prev,
             [key]: value
+        }));
+        
+        const errorMsg = validateField(key, value, label);
+        setValidationErrors(prev => ({
+            ...prev,
+            [key]: errorMsg
         }));
     };
 
     const handleGeneratePDF = async () => {
         if (!file || !result) return;
+
+        // Check for remaining validation errors before submitting
+        const hasErrors = Object.values(validationErrors).some(msg => msg !== "");
+        if (hasErrors) {
+            setError("Please fix validation errors before generating PDF.");
+            return;
+        }
 
         setGenerating(true);
         setError(null);
@@ -84,7 +134,6 @@ const DocumentAnalyzer = () => {
                 throw new Error("Failed to generate PDF");
             }
 
-            // Handle blob response for download
             const blob = await response.blob();
             const url = window.URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -100,6 +149,70 @@ const DocumentAnalyzer = () => {
             setError("Failed to generate PDF. Ensure the uploaded file is a valid fillable PDF.");
         } finally {
             setGenerating(false);
+        }
+    };
+
+    const handleSaveToProfile = async () => {
+        // Check for remaining validation errors before submitting
+        const hasErrors = Object.values(validationErrors).some(msg => msg !== "");
+        if (hasErrors) {
+            setError("Please fix validation errors before saving to profile.");
+            return;
+        }
+
+        setLoading(true);
+        setError(null);
+
+        try {
+            // Map formValues to Profile fields
+            const profileData = {
+                first_name: formValues['first_name'],
+                last_name: formValues['last_name'],
+                date_of_birth: formValues['date_of_birth'],
+                phone_number: formValues['phone_number'],
+                address: formValues['address'],
+                city: formValues['city'],
+                province: formValues['province'],
+                postal_code: formValues['postal_code'],
+                country: formValues['country'],
+                social_insurance_number: formValues['social_insurance_number']
+            };
+
+            // Remove undefined/empty keys
+            Object.keys(profileData).forEach(key => {
+                if (!profileData[key]) delete profileData[key];
+            });
+
+            const response = await fetch('http://localhost:8000/auth/profile/', {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                credentials: 'include', // Send cookies
+                body: JSON.stringify(profileData)
+            });
+
+            if (response.status === 403) {
+                throw new Error("You must be logged in to save to profile.");
+            }
+
+            if (!response.ok) {
+                const errorData = await response.json().catch(() => ({}));
+                // If it's a Django DRF error, it's usually an object of field errors
+                if (typeof errorData === 'object' && Object.keys(errorData).length > 0) {
+                     const messages = Object.entries(errorData)
+                        .map(([field, msgs]) => `${field}: ${Array.isArray(msgs) ? msgs.join(' ') : msgs}`)
+                        .join('\n');
+                     throw new Error(`Validation failed:\n${messages}`);
+                }
+                throw new Error("Failed to update profile.");
+            }
+
+            alert("Profile updated successfully!");
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -157,29 +270,45 @@ const DocumentAnalyzer = () => {
                                     <input 
                                         type="text" 
                                         value={formValues[field.key] || ''} 
-                                        onChange={(e) => handleInputChange(field.key, e.target.value)}
+                                        onChange={(e) => handleInputChange(field.key, e.target.value, field.label)}
                                         placeholder={`Enter ${field.label}`}
                                         style={{
                                             ...styles.fieldInput,
-                                            borderColor: field.status === 'filled' ? '#2ecc71' : '#ddd',
+                                            borderColor: validationErrors[field.key] ? '#e74c3c' : (field.status === 'filled' ? '#2ecc71' : '#cbd5e0'),
                                             backgroundColor: field.status === 'filled' ? '#f0fff4' : '#fff'
                                         }}
                                     />
+                                    {validationErrors[field.key] && (
+                                        <div style={styles.validationError}>{validationErrors[field.key]}</div>
+                                    )}
                                     <small style={{fontSize: '0.75rem', color: '#aaa'}}>{field.key}</small>
                                 </div>
                             ))}
                             
-                            <div style={{marginTop: '2rem'}}>
+                            <div style={{marginTop: '2rem', display: 'flex', gap: '1rem'}}>
                                 <button 
                                     onClick={handleGeneratePDF}
                                     disabled={generating}
                                     style={{
                                         ...styles.button,
                                         backgroundColor: '#27ae60',
-                                        opacity: generating ? 0.7 : 1
+                                        opacity: generating ? 0.7 : 1,
+                                        flex: 1
                                     }}
                                 >
                                     {generating ? 'Generating PDF...' : 'Download Filled PDF'}
+                                </button>
+                                <button 
+                                    onClick={handleSaveToProfile}
+                                    disabled={loading}
+                                    style={{
+                                        ...styles.button,
+                                        backgroundColor: '#8e44ad',
+                                        opacity: loading ? 0.7 : 1,
+                                        flex: 1
+                                    }}
+                                >
+                                    Save to Profile
                                 </button>
                             </div>
                         </form>
@@ -279,7 +408,6 @@ const styles = {
         marginBottom: '1.2rem'
     },
     fieldLabel: {
-        display: 'block',
         marginBottom: '0.4rem',
         fontSize: '0.95rem',
         fontWeight: '500',
@@ -294,7 +422,8 @@ const styles = {
         padding: '0.6rem',
         border: '1px solid #cbd5e0',
         borderRadius: '4px',
-        fontSize: '1rem'
+        fontSize: '1rem',
+        color: '#333' // Ensure text is dark against light background
     },
     badge: {
         backgroundColor: '#c6f6d5',
@@ -314,6 +443,12 @@ const styles = {
         padding: '1rem',
         borderRadius: '6px',
         marginTop: '0.5rem'
+    },
+    validationError: {
+        color: '#e74c3c',
+        fontSize: '0.8rem',
+        marginTop: '0.25rem',
+        fontWeight: '500'
     }
 };
 

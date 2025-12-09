@@ -6,3 +6,4 @@ Pillow
 pypdf
 cryptography
 google-generativeai
+python-dotenv

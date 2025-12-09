@@ -69,8 +69,10 @@ Document Text (Context):
 """
     else:
         prompt = base_prompt + f"""
-2.  **Extract Fields**: Identify all the fields or questions that the user needs to fill out.
-    *   For each field, provide a 'label' (the text on the form) and a 'key' (a standardized snake_case key, e.g., 'first_name', 'social_insurance_number').
+2.  **Extract Fields & Values**: Identify all the fields or questions that are present in the document and extract their values.
+    *   For each field, provide a 'label' (the text on the form/document) and a 'key' (a standardized snake_case key, e.g., 'first_name', 'social_insurance_number').
+    *   **Crucially, extract the 'value' associated with that field from the document text.**
+    *   **IMPORTANT:** Normalize all dates to **YYYY-MM-DD** format (e.g., convert "01 JAN 1990" to "1990-01-01").
 
 Document Text:
 ```
@@ -81,8 +83,8 @@ Document Text:
 {{
   "summary": "The summary...",
   "fields": [
-    {{ "label": "Full Name", "key": "full_name" }},
-    {{ "label": "Date of Birth", "key": "date_of_birth" }},
+    {{ "label": "Full Name", "key": "full_name", "value": "John Doe" }},
+    {{ "label": "Date of Birth", "key": "date_of_birth", "value": "1990-01-01" }},
     ...
   ]
 }}

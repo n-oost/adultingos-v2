@@ -59,12 +59,21 @@ const UserProfile = () => {
             });
 
             if (!response.ok) {
+                const errorData = await response.json().catch(() => ({}));
+                // If it's a Django DRF error, it's usually an object of field errors
+                if (typeof errorData === 'object' && Object.keys(errorData).length > 0) {
+                     const messages = Object.entries(errorData)
+                        .map(([field, msgs]) => `${field}: ${Array.isArray(msgs) ? msgs.join(' ') : msgs}`)
+                        .join('\n');
+                     throw new Error(`Validation failed:\n${messages}`);
+                }
                 throw new Error("Failed to update profile");
             }
 
             const updatedProfile = await response.json();
             setProfile(updatedProfile);
             setIsEditing(false);
+            alert("Profile updated successfully!");
         } catch (err) {
             alert(err.message);
         }

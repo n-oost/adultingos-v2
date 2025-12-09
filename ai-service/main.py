@@ -5,7 +5,7 @@ from PIL import Image
 import io
 from pypdf import PdfReader
 import os
-import json 
+import json
 from utils import get_gemini_model, generate_llm_prompt, call_gemini_api
 
 app = FastAPI(title="AdultingOS AI Service")

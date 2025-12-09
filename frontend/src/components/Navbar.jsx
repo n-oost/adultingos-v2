@@ -13,7 +13,6 @@ const Navbar = () => {
             await fetch('http://localhost:8000/auth/logout/', {
                 credentials: 'include'
             });
-            // Force reload or navigate to clear state
             window.location.href = '/'; 
         } catch (error) {
             console.error("Logout failed", error);
@@ -27,11 +26,11 @@ const Navbar = () => {
             </div>
             <ul style={styles.links}>
                 <li><Link to="/" style={styles.link}>Home</Link></li>
-                <li><Link to="/documents" style={styles.link}>Assistant</Link></li>
+                <li><Link to="/analyze-document" style={styles.link}>Assistant</Link></li>
                 <li><Link to="/profile" style={styles.link}>Profile</Link></li>
+                <li><Link to="/forms/TEST001" style={styles.link}>Test Form</Link></li> {/* New link */}
             </ul>
             <div style={styles.auth}>
-                {/* Placeholder for dynamic auth state - for now just show both or toggle based on parent prop */}
                 <button onClick={handleLogout} style={styles.button}>Logout</button>
             </div>
         </nav>
