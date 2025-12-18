@@ -45,6 +45,7 @@ async def analyze_document(
 
         raw_text = ""
         pdf_fields = []
+        image_for_gemini = None
 
         if content_type == "application/pdf":
             try:
@@ -61,13 +62,18 @@ async def analyze_document(
                 raise HTTPException(status_code=400, detail=f"Could not read PDF: {str(e)}")
         else:
             image = Image.open(file_stream)
-            raw_text = pytesseract.image_to_string(image)
+            image_for_gemini = image
+            try:
+                raw_text = pytesseract.image_to_string(image)
+            except Exception as e:
+                print(f"Tesseract OCR failed or not installed: {e}. Falling back to Gemini Vision.")
+                raw_text = "[OCR skipped. Relying on Gemini Vision Analysis]"
         
         # Construct LLM prompt using utils (Pass extracted PDF fields if any)
         prompt = generate_llm_prompt(raw_text, pdf_fields)
         
         # Call Gemini API using utils
-        ai_response = call_gemini_api(gemini_model, prompt)
+        ai_response = call_gemini_api(gemini_model, prompt, image=image_for_gemini)
 
         return AnalysisResult(
             summary=ai_response.get("summary", "No summary available."),

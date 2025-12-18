@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
+import { getCookie } from '../utils';
 
 const UserProfile = () => {
     const [profile, setProfile] = useState(null);
+    const [submissions, setSubmissions] = useState([]); // New state
     const [loading, setLoading] = useState(true);
+    const [loadingSubmissions, setLoadingSubmissions] = useState(true); // New state
     const [error, setError] = useState(null);
     const [isEditing, setIsEditing] = useState(false);
     const [formData, setFormData] = useState({});
@@ -35,8 +38,26 @@ const UserProfile = () => {
         }
     };
 
+    const fetchSubmissions = async () => {
+        try {
+            setLoadingSubmissions(true);
+            const response = await fetch('http://localhost:8000/api/submissions/', {
+                credentials: 'include'
+            });
+            if (response.ok) {
+                const data = await response.json();
+                setSubmissions(data);
+            }
+        } catch (err) {
+            console.error("Failed to load submissions", err);
+        } finally {
+            setLoadingSubmissions(false);
+        }
+    };
+
     useEffect(() => {
         fetchProfile();
+        fetchSubmissions();
     }, []);
 
     const handleChange = (e) => {
@@ -49,10 +70,12 @@ const UserProfile = () => {
 
     const handleSave = async () => {
         try {
+            const csrftoken = getCookie('csrftoken');
             const response = await fetch('http://localhost:8000/auth/profile/', {
                 method: 'PATCH',
                 headers: {
                     'Content-Type': 'application/json',
+                    'X-CSRFToken': csrftoken,
                 },
                 credentials: 'include',
                 body: JSON.stringify(formData)
@@ -223,6 +246,34 @@ const UserProfile = () => {
                     />
                 </div>
             </div>
+
+            {/* Submissions Section */}
+            <div style={{marginTop: '3rem', paddingTop: '2rem', borderTop: '1px solid #eee'}}>
+                <h3 style={{color: '#2c3e50', marginBottom: '1.5rem'}}>My Forms</h3>
+                {loadingSubmissions ? (
+                    <p>Loading forms...</p>
+                ) : submissions.length > 0 ? (
+                    <div style={styles.submissionsGrid}>
+                        {submissions.map(sub => (
+                            <div key={sub.id} style={styles.submissionCard}>
+                                <div style={{fontWeight: 'bold', marginBottom: '0.5rem', color: '#2c3e50'}}>
+                                    {sub.form_title || sub.form} {/* Fallback if title not expanded */}
+                                </div>
+                                <div style={{fontSize: '0.85rem', color: '#7f8c8d', marginBottom: '1rem'}}>
+                                    Status: <span style={{textTransform: 'capitalize', color: sub.status === 'completed' ? '#27ae60' : '#e67e22'}}>{sub.status}</span>
+                                    <br/>
+                                    Last updated: {new Date(sub.updated_at).toLocaleDateString()}
+                                </div>
+                                <a href={`/forms/${sub.form_form_id || 'PPTC-153'}`} style={styles.resumeButton}>
+                                    Resume Application &rarr;
+                                </a>
+                            </div>
+                        ))}
+                    </div>
+                ) : (
+                    <p style={{color: '#7f8c8d', fontStyle: 'italic'}}>No forms started yet.</p>
+                )}
+            </div>
         </div>
     );
 };
@@ -290,6 +341,26 @@ const styles = {
         border: 'none',
         borderRadius: '6px',
         cursor: 'pointer'
+    },
+    submissionsGrid: {
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))',
+        gap: '1.5rem',
+        marginTop: '1rem'
+    },
+    submissionCard: {
+        padding: '1.5rem',
+        border: '1px solid #e0e0e0',
+        borderRadius: '8px',
+        backgroundColor: '#f8f9fa',
+        transition: 'box-shadow 0.2s'
+    },
+    resumeButton: {
+        display: 'inline-block',
+        fontSize: '0.9rem',
+        color: '#3498db',
+        textDecoration: 'none',
+        fontWeight: '600'
     }
 };
 

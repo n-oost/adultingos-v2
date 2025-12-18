@@ -26,6 +26,8 @@ services:
     depends_on:
       - db
       - ai-service
+    env_file:
+      - ./backend/.env
     environment:
       - DATABASE_URL=postgres://postgres:postgres@db:5432/adultingos
       - AI_SERVICE_URL=http://ai-service:8001
@@ -41,8 +43,8 @@ services:
       - ./ai-service:/app
     ports:
       - "8001:8001"
-    environment:
-      - GOOGLE_API_KEY=AIzaSyA7FBjNQKAl_7D_pRr9AhJwbxFF3bi9qeY
+    env_file:
+      - ./backend/.env
     networks:
       - adultingos-net
 

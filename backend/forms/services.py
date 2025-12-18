@@ -23,7 +23,7 @@ class AIServiceClient:
         files = {'file': (file_obj.name, file_obj, file_obj.content_type)}
         
         try:
-            response = requests.post(url, files=files, timeout=60)
+            response = requests.post(url, files=files, timeout=120)
             response.raise_for_status()
             return response.json()
         except requests.RequestException as e:
@@ -37,25 +37,67 @@ def fill_pdf_document(file_obj, field_data: dict) -> bytes:
     try:
         reader = PdfReader(file_obj)
         writer = PdfWriter()
+
+        fields = reader.get_fields()
+        # Check if the PDF has a form structure before attempting to fill
+        if fields is None:
+             raise ValueError("The provided PDF does not contain fillable form fields or its form structure is invalid.")
         
-        writer.append_pages_from_reader(reader)
-        # Ensure root dictionary (including AcroForm) is preserved
+        # --- Heuristic Mapping Logic ---
+        # Map normalized leaf names to full PDF field names
+        # e.g., 'lastname' -> 'form1[0].page1[0].body[0].#subform[2].personalInfo[0].lastName[0]'
+        
+        field_map = {}
+        
+        for full_key in fields.keys():
+            # Extract leaf name (handle XFA style dot notation and index notation)
+            # Remove [0] indices for cleaner matching name
+            clean_key = full_key.split('.')[-1].split('[')[0] 
+            norm_key = clean_key.lower().replace('_', '').replace(' ', '')
+            
+            # Store primary match
+            field_map[norm_key] = full_key
+            
+            # Add implicit synonyms based on common naming
+            if norm_key == 'lastname': field_map['surname'] = full_key
+            if norm_key == 'firstname': field_map['givenname'] = full_key
+            if norm_key == 'firstname': field_map['givennames'] = full_key
+            if norm_key == 'postalcode': field_map['zip'] = full_key
+            if norm_key == 'postalcode': field_map['zipcode'] = full_key
+            if norm_key == 'telephoneno': field_map['phone'] = full_key
+            if norm_key == 'telephoneno': field_map['phonenumber'] = full_key
+            if norm_key == 'dob': field_map['dateofbirth'] = full_key
+            if norm_key == 'birthdate': field_map['dateofbirth'] = full_key
+
+        mapped_data = {}
+        for input_key, value in field_data.items():
+            norm_input = input_key.lower().replace('_', '').replace(' ', '')
+            
+            # 1. Try exact match (rare for XFA)
+            if input_key in fields:
+                mapped_data[input_key] = value
+            # 2. Try mapped match
+            elif norm_input in field_map:
+                pdf_target = field_map[norm_input]
+                mapped_data[pdf_target] = value
+            # 3. Debug/Fallback
+            # else:
+            #    print(f"Unmapped input: {input_key} (Norm: {norm_input})")
+
+        # Use clone_reader_document_root to preserve the exact structure including AcroForm
         writer.clone_reader_document_root(reader)
 
-        # Check if the PDF has a form structure before attempting to fill
-        if "/AcroForm" in writer.root_object:
-            for page in writer.pages:
-                writer.update_page_form_field_values(page, field_data)
-        else:
-            # If no AcroForm, we can't fill it using standard methods.
-            # We return the PDF as-is (or with whatever pages were copied).
-            # In a real app, we might want to raise a specific warning or try text overlay.
-            pass
+        # Update fields on all pages
+        for page in writer.pages:
+            writer.update_page_form_field_values(page, mapped_data)
 
         output_stream = io.BytesIO()
         writer.write(output_stream)
         return output_stream.getvalue()
     except Exception as e:
+        # Re-raise explicit ValueErrors, wrap others
+        if isinstance(e, ValueError):
+            raise e
         raise Exception(f"Failed to fill PDF: {str(e)}")
 
 def generate_pdf(submission: UserSubmission) -> bytes:

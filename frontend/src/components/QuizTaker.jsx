@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 
 const QuizTaker = () => {
     const { slug } = useParams();
+    const navigate = useNavigate();
     const [quiz, setQuiz] = useState(null);
     const [currentQuestionId, setCurrentQuestionId] = useState(null);
     const [result, setResult] = useState(null);
@@ -35,7 +36,8 @@ const QuizTaker = () => {
 
     const handleChoice = (choice) => {
         if (choice.recommended_form) {
-            setResult(choice.recommended_form);
+            // Redirect to Smart Filler immediately
+            navigate(`/analyze-document?form=${choice.recommended_form.form_id}`);
             return;
         }
 
@@ -51,24 +53,18 @@ const QuizTaker = () => {
     if (error) return <div style={styles.container}>Error: {error}</div>;
     if (!quiz) return <div style={styles.container}>Quiz not found.</div>;
 
-    // Result View
+    // Result View (Only for Dead Ends now)
     if (result) {
         return (
             <div style={styles.container}>
-                <h2 style={styles.title}>Recommendation</h2>
+                <h2 style={styles.title}>Result</h2>
                 <div style={styles.resultCard}>
                     <h3 style={{marginTop: 0}}>{result.title}</h3>
-                    <p>{result.description || "Based on your answers, this is the form you need."}</p>
+                    <p>{result.description || "We couldn't match you with a specific form based on this logic."}</p>
                     
-                    {result.form_id ? (
-                        <Link to={`/analyze-document?form=${result.form_id}`} style={styles.actionButton}>
-                            Start Application
-                        </Link>
-                    ) : (
-                        <button onClick={() => window.location.reload()} style={styles.secondaryButton}>
-                            Start Over
-                        </button>
-                    )}
+                    <button onClick={() => window.location.reload()} style={styles.secondaryButton}>
+                        Start Over
+                    </button>
                 </div>
             </div>
         );

@@ -1,4 +1,4 @@
-from rest_framework import viewsets, status, views
+from rest_framework import viewsets, status, views, filters
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated, AllowAny
@@ -18,6 +18,9 @@ class GovernmentFormViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = GovernmentForm.objects.all()
     serializer_class = GovernmentFormSerializer
     permission_classes = [AllowAny]
+    lookup_field = 'form_id'
+    filter_backends = [filters.SearchFilter]
+    search_fields = ['title', 'form_id', 'description']
 
     @action(detail=True, methods=['get'], url_path='sections/(?P<section_order>[^/.]+)')
     def retrieve_section(self, request, pk=None, section_order=None):
@@ -112,25 +115,57 @@ class AnalyzeDocumentView(views.APIView):
             fields = result.get('fields', [])
             enhanced_fields = []
             
+            # Define exact or strong partial match synonyms
+            synonyms = {
+                'first_name': ['first name', 'given name', 'firstname', 'forename'],
+                'last_name': ['last name', 'surname', 'family name', 'lastname'],
+                'date_of_birth': ['date of birth', 'dob', 'birth date', 'birthdate'],
+                'address': ['street address', 'residential address', 'mailing address', 'current address'],
+                'city': ['city', 'municipality', 'town'],
+                'province': ['province', 'territory', 'region', 'state'],
+                'postal_code': ['postal code', 'zip code', 'postal', 'zip'],
+                'country': ['country'],
+                'social_insurance_number': ['social insurance number', 'sin'],
+                'phone_number': ['phone number', 'telephone', 'mobile', 'cell'],
+                'email': ['email address', 'e-mail']
+            }
+
+            def get_matching_profile_value(target_text):
+                if not target_text: return None
+                text = target_text.lower().replace('_', ' ')
+                
+                for profile_key, keywords in synonyms.items():
+                    # Check for exact matches or strong keyword presence
+                    if text == profile_key.replace('_', ' '):
+                        return user_profile_data.get(profile_key)
+                    
+                    for keyword in keywords:
+                        # Check if the text matches the keyword exactly or is "keyword:" (common in labels)
+                        if keyword == text or text.startswith(keyword) or text.endswith(keyword):
+                             return user_profile_data.get(profile_key)
+                        # Also check if the text *contains* the keyword surrounded by spaces/boundaries 
+                        # to avoid "first" in "first application"
+                        if f" {keyword} " in f" {text} ":
+                             return user_profile_data.get(profile_key)
+                return None
+
             for field in fields:
                 key = field.get('key', '')
-                # Try exact match
-                val = user_profile_data.get(key)
+                label = field.get('label', '')
                 
-                # Try basic fuzzy match if exact match fails
+                # Try finding a match using the semantic Label first (more accurate)
+                val = get_matching_profile_value(label)
+                
+                # If no match from label, try the technical Key
                 if not val:
-                    k_lower = key.lower()
-                    if "first" in k_lower or "given" in k_lower: val = user_profile_data.get('first_name')
-                    elif "last" in k_lower or "surname" in k_lower or "family" in k_lower: val = user_profile_data.get('last_name')
-                    elif "birth" in k_lower: val = user_profile_data.get('date_of_birth')
-                    elif "address" in k_lower: val = user_profile_data.get('address')
-                    elif "city" in k_lower: val = user_profile_data.get('city')
-                    elif "sin" in k_lower or "social" in k_lower: val = user_profile_data.get('social_insurance_number')
-                    elif "phone" in k_lower: val = user_profile_data.get('phone_number')
-                    elif "email" in k_lower: val = user_profile_data.get('email')
+                    val = get_matching_profile_value(key)
+                
+                # Fallback: Check if the key matches a profile field exactly (e.g. 'email')
+                if not val and key in user_profile_data:
+                    val = user_profile_data[key]
 
                 field_data = {
-                    "label": field.get('label'),
+                    "label": label,
                     "key": key,
                     "value": val if val else "",
                     "status": "filled" if val else "empty"
@@ -147,27 +182,50 @@ class AnalyzeDocumentView(views.APIView):
 
 class GenerateFilledPDFView(views.APIView):
     """
-    View to generate a filled PDF from an uploaded file and provided field data.
+    View to generate a filled PDF from an uploaded file OR a stored template, using provided field data.
     """
     permission_classes = [AllowAny]
     parser_classes = (MultiPartParser, FormParser)
 
     def post(self, request, *args, **kwargs):
         file_obj = request.FILES.get('file')
+        form_id = request.data.get('form_id')
         field_data_json = request.data.get('fields')
 
-        if not file_obj or not field_data_json:
-             return Response({"error": "File and fields data required"}, status=status.HTTP_400_BAD_REQUEST)
+        if not field_data_json:
+             return Response({"error": "Fields data required"}, status=status.HTTP_400_BAD_REQUEST)
+        
+        if not file_obj and not form_id:
+             return Response({"error": "Either 'file' upload or 'form_id' is required"}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
             field_data = json.loads(field_data_json)
             
-            pdf_content = fill_pdf_document(file_obj, field_data)
+            if file_obj:
+                # Use uploaded file
+                pdf_content = fill_pdf_document(file_obj, field_data)
+                filename = "filled_form.pdf"
+            else:
+                # Use stored template
+                try:
+                    form = GovernmentForm.objects.get(form_id=form_id)
+                    if not form.pdf_template:
+                        return Response({"error": "Form template not found on server."}, status=status.HTTP_404_NOT_FOUND)
+                    
+                    with form.pdf_template.open('rb') as f:
+                         # We need to read it into a BytesIO or pass the file object
+                         # fill_pdf_document handles file-like objects
+                         pdf_content = fill_pdf_document(f, field_data)
+                    filename = f"{form_id}_filled.pdf"
+                except GovernmentForm.DoesNotExist:
+                    return Response({"error": "Form ID not found."}, status=status.HTTP_404_NOT_FOUND)
             
             response = HttpResponse(pdf_content, content_type='application/pdf')
-            response['Content-Disposition'] = f'attachment; filename="filled_form.pdf"'
+            response['Content-Disposition'] = f'attachment; filename="{filename}"'
             return response
 
+        except ValueError as e:
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         except Exception as e:
             traceback.print_exc()
             return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)

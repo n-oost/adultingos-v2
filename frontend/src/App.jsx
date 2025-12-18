@@ -6,6 +6,7 @@ import DocumentAnalyzer from './components/DocumentAnalyzer'
 import UserProfile from './components/UserProfile'
 import FormWizard from './components/FormWizard'; // Import FormWizard
 import QuizTaker from './components/QuizTaker'; // Import QuizTaker
+import FormSearch from './components/FormSearch'; // Import FormSearch
 
 function App() {
   return (
@@ -16,6 +17,7 @@ function App() {
                 <Routes>
                     <Route path="/" element={<Home />} />
                     <Route path="/profile" element={<UserProfile />} />
+                    <Route path="/search" element={<FormSearch />} />
                     <Route path="/analyze-document" element={<DocumentAnalyzer />} />
                     <Route path="/forms/:formId" element={<FormWizard />} />
                     <Route path="/quiz/:slug" element={<QuizTaker />} /> {/* New Quiz route */}
@@ -82,7 +84,17 @@ const Home = () => {
                         </div>
                     </Link>
 
-                    {/* Card 2: Quiz */}
+                    {/* Card 2: Search */}
+                    <Link to="/search" style={{textDecoration: 'none'}}>
+                        <div style={styles.dashboardCard}>
+                            <div style={{fontSize: '3rem', marginBottom: '1rem'}}>🔍</div>
+                            <h3 style={{color: '#2c3e50', marginTop: 0}}>Browse Forms</h3>
+                            <p style={{color: '#7f8c8d'}}>Search over 4,000+ Ontario government forms.</p>
+                            <span style={{...styles.cardAction, color: '#3498db'}}>Search Now &rarr;</span>
+                        </div>
+                    </Link>
+
+                    {/* Card 3: Quiz */}
                     <Link to="/quiz/passport-check" style={{textDecoration: 'none'}}>
                         <div style={styles.dashboardCard}>
                             <div style={{fontSize: '3rem', marginBottom: '1rem'}}>🧭</div>
@@ -92,7 +104,7 @@ const Home = () => {
                         </div>
                     </Link>
 
-                    {/* Card 3: Profile */}
+                    {/* Card 4: Profile */}
                     <Link to="/profile" style={{textDecoration: 'none'}}>
                         <div style={styles.dashboardCard}>
                             <div style={{fontSize: '3rem', marginBottom: '1rem'}}>👤</div>

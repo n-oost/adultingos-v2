@@ -1,24 +1,72 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
+import { getCookie } from '../utils';
 
 const DocumentAnalyzer = () => {
+    const location = useLocation();
+    const queryParams = new URLSearchParams(location.search);
+    const targetFormId = queryParams.get('form');
+
     const [file, setFile] = useState(null);
+    const [targetForm, setTargetForm] = useState(null); 
     const [result, setResult] = useState(null);
     const [formValues, setFormValues] = useState({}); 
     const [validationErrors, setValidationErrors] = useState({});
     const [loading, setLoading] = useState(false);
     const [generating, setGenerating] = useState(false);
     const [error, setError] = useState(null);
+    const [showPreview, setShowPreview] = useState(false); // New state for PDF preview
+
+    // Fetch Target Form Metadata
+    useEffect(() => {
+        if (targetFormId) {
+            const fetchForm = async () => {
+                try {
+                    const response = await fetch(`http://localhost:8000/api/forms/${targetFormId}/`);
+                    if (response.ok) {
+                        const data = await response.json();
+                        setTargetForm(data);
+                        // Initialize formValues
+                        const initial = {};
+                        data.sections.forEach(sec => {
+                            sec.questions.forEach(q => {
+                                initial[q.identifier] = "";
+                            });
+                        });
+                        setFormValues(initial);
+                        
+                        setResult({
+                            summary: `Application for ${data.title}`,
+                            // We still flatten for the "AI Result" view consistency, 
+                            // but we could render sections differently if we wanted.
+                            fields: data.sections.flatMap(sec => sec.questions.map(q => ({
+                                label: q.text,
+                                key: q.identifier,
+                                status: 'empty',
+                                section: sec.title // Track section for grouping
+                            })))
+                        });
+                    }
+                } catch (err) {
+                    console.error("Failed to load form template", err);
+                }
+            };
+            fetchForm();
+        }
+    }, [targetFormId]);
 
     const handleFileChange = (e) => {
         setFile(e.target.files[0]);
         setError(null);
-        setResult(null);
-        setFormValues({});
-        setValidationErrors({});
+        if (!targetFormId) {
+            setResult(null);
+            setFormValues({});
+            setValidationErrors({});
+        }
     };
 
     const handleAnalyze = async () => {
-        if (!file) {
+        if (!file && !targetFormId) {
             setError("Please select a file first.");
             return;
         }
@@ -26,36 +74,93 @@ const DocumentAnalyzer = () => {
         setLoading(true);
         setError(null);
 
-        const formData = new FormData();
-        formData.append('file', file);
+        if (file) {
+            const formData = new FormData();
+            formData.append('file', file);
 
-        try {
-            const response = await fetch('http://localhost:8000/api/analyze-document/', {
-                method: 'POST',
-                body: formData,
-            });
-
-            if (!response.ok) {
-                const errorData = await response.json();
-                throw new Error(errorData.error || "Failed to analyze document");
-            }
-
-            const data = await response.json();
-            setResult(data);
-            
-            // Initialize form values from analysis result
-            const initialValues = {};
-            if (data.fields) {
-                data.fields.forEach(field => {
-                    initialValues[field.key] = field.value;
+            try {
+                const response = await fetch('http://localhost:8000/api/analyze-document/', {
+                    method: 'POST',
+                    body: formData,
+                    credentials: 'include'
                 });
-            }
-            setFormValues(initialValues);
 
-        } catch (err) {
-            setError(err.message);
-        } finally {
-            setLoading(false);
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.error || "Failed to analyze document");
+                }
+
+                const data = await response.json();
+                
+                if (targetFormId && result) {
+                    const mergedValues = { ...formValues };
+                    data.fields.forEach(field => {
+                        if (field.value) {
+                             mergedValues[field.key] = field.value;
+                        }
+                    });
+                    setFormValues(mergedValues);
+                    alert("Document analyzed! Form updated with extracted data.");
+                } else {
+                    setResult(data);
+                    const initialValues = {};
+                    if (data.fields) {
+                        data.fields.forEach(field => {
+                            initialValues[field.key] = field.value;
+                        });
+                    }
+                    setFormValues(initialValues);
+                }
+
+            } catch (err) {
+                setError(err.message);
+            } finally {
+                setLoading(false);
+            }
+        } else if (targetFormId) {
+            try {
+                 const response = await fetch('http://localhost:8000/auth/profile/', { credentials: 'include' });
+                 if (response.ok) {
+                     const profile = await response.json();
+                     const newValues = { ...formValues };
+                     
+                     const mapping = {
+                         'surname': profile.last_name,
+                         'given_names': profile.first_name,
+                         'first_name': profile.first_name,
+                         'last_name': profile.last_name,
+                         'dob': profile.date_of_birth,
+                         'date_of_birth': profile.date_of_birth,
+                         'phone': profile.phone_number,
+                         'phone_number': profile.phone_number,
+                         'email': profile.email,
+                         'address': profile.address,
+                         'current_address': profile.address,
+                         'city': profile.city,
+                         'province': profile.province,
+                         'postal_code': profile.postal_code,
+                         'country': profile.country,
+                         'sin': profile.social_insurance_number,
+                         'social_insurance_number': profile.social_insurance_number
+                     };
+
+                     let filledCount = 0;
+                     Object.keys(newValues).forEach(key => {
+                         if (mapping[key]) {
+                             newValues[key] = mapping[key];
+                             filledCount++;
+                         }
+                     });
+                     setFormValues(newValues);
+                     alert(`Auto-filled ${filledCount} fields from your profile.`);
+                 } else {
+                     alert("Please log in to auto-fill from profile.");
+                 }
+            } catch (err) {
+                console.error(err);
+            } finally {
+                setLoading(false);
+            }
         }
     };
 
@@ -64,7 +169,6 @@ const DocumentAnalyzer = () => {
         const lowerKey = key.toLowerCase();
         const lowerLabel = label ? label.toLowerCase() : "";
 
-        // Basic Validation Rules
         if (lowerKey.includes('sin') || lowerLabel.includes('social insurance')) {
             const cleanSIN = value.replace(/\D/g, '');
             if (value && cleanSIN.length !== 9) {
@@ -108,9 +212,8 @@ const DocumentAnalyzer = () => {
     };
 
     const handleGeneratePDF = async () => {
-        if (!file || !result) return;
+        if ((!file && !targetFormId) || !result) return;
 
-        // Check for remaining validation errors before submitting
         const hasErrors = Object.values(validationErrors).some(msg => msg !== "");
         if (hasErrors) {
             setError("Please fix validation errors before generating PDF.");
@@ -121,8 +224,13 @@ const DocumentAnalyzer = () => {
         setError(null);
 
         const formData = new FormData();
-        formData.append('file', file);
         formData.append('fields', JSON.stringify(formValues));
+        
+        if (file) {
+            formData.append('file', file);
+        } else if (targetFormId) {
+            formData.append('form_id', targetFormId);
+        }
 
         try {
             const response = await fetch('http://localhost:8000/api/generate-pdf/', {
@@ -138,7 +246,7 @@ const DocumentAnalyzer = () => {
             const url = window.URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `filled_${file.name}`;
+            a.download = targetFormId ? `${targetFormId}_filled.pdf` : `filled_${file ? file.name : 'document'}.pdf`;
             document.body.appendChild(a);
             a.click();
             window.URL.revokeObjectURL(url);
@@ -153,7 +261,6 @@ const DocumentAnalyzer = () => {
     };
 
     const handleSaveToProfile = async () => {
-        // Check for remaining validation errors before submitting
         const hasErrors = Object.values(validationErrors).some(msg => msg !== "");
         if (hasErrors) {
             setError("Please fix validation errors before saving to profile.");
@@ -164,31 +271,31 @@ const DocumentAnalyzer = () => {
         setError(null);
 
         try {
-            // Map formValues to Profile fields
             const profileData = {
-                first_name: formValues['first_name'],
-                last_name: formValues['last_name'],
-                date_of_birth: formValues['date_of_birth'],
-                phone_number: formValues['phone_number'],
-                address: formValues['address'],
+                first_name: formValues['first_name'] || formValues['given_names'],
+                last_name: formValues['last_name'] || formValues['surname'],
+                date_of_birth: formValues['date_of_birth'] || formValues['dob'],
+                phone_number: formValues['phone_number'] || formValues['phone'],
+                address: formValues['address'] || formValues['current_address'],
                 city: formValues['city'],
                 province: formValues['province'],
                 postal_code: formValues['postal_code'],
                 country: formValues['country'],
-                social_insurance_number: formValues['social_insurance_number']
+                social_insurance_number: formValues['social_insurance_number'] || formValues['sin']
             };
 
-            // Remove undefined/empty keys
             Object.keys(profileData).forEach(key => {
                 if (!profileData[key]) delete profileData[key];
             });
 
+            const csrftoken = getCookie('csrftoken');
             const response = await fetch('http://localhost:8000/auth/profile/', {
                 method: 'PATCH',
                 headers: {
                     'Content-Type': 'application/json',
+                    'X-CSRFToken': csrftoken,
                 },
-                credentials: 'include', // Send cookies
+                credentials: 'include',
                 body: JSON.stringify(profileData)
             });
 
@@ -198,7 +305,6 @@ const DocumentAnalyzer = () => {
 
             if (!response.ok) {
                 const errorData = await response.json().catch(() => ({}));
-                // If it's a Django DRF error, it's usually an object of field errors
                 if (typeof errorData === 'object' && Object.keys(errorData).length > 0) {
                      const messages = Object.entries(errorData)
                         .map(([field, msgs]) => `${field}: ${Array.isArray(msgs) ? msgs.join(' ') : msgs}`)
@@ -218,11 +324,35 @@ const DocumentAnalyzer = () => {
 
     return (
         <div className="analyzer-container" style={styles.container}>
-            <h2 style={styles.title}>Smart Form Filler</h2>
-            <p style={styles.subtitle}>Upload a document to analyze and auto-fill.</p>
+            <div style={styles.headerRow}>
+                <h2 style={styles.title}>{targetForm ? `Apply for ${targetForm.title}` : 'Smart Form Filler'}</h2>
+                {targetForm && targetForm.pdf_template && (
+                    <button onClick={() => setShowPreview(!showPreview)} style={styles.previewButton}>
+                        {showPreview ? 'Hide Preview' : '👁️ Preview Form'}
+                    </button>
+                )}
+            </div>
+            
+            {showPreview && targetForm && (
+                <div style={styles.previewContainer}>
+                    <iframe 
+                        src={targetForm.pdf_template} 
+                        style={styles.iframe}
+                        title="Form Preview"
+                    />
+                </div>
+            )}
+
+            <p style={styles.subtitle}>
+                {targetForm 
+                    ? "We've loaded the official form. Auto-fill it from your profile or upload a document." 
+                    : "Upload a document to analyze and auto-fill."}
+            </p>
 
             <div style={styles.inputGroup}>
-                <label htmlFor="file-upload" style={styles.label}>Upload Document (PDF/Image):</label>
+                <label htmlFor="file-upload" style={styles.label}>
+                    {targetForm ? "Optional: Upload ID/Document to help fill" : "Upload Document (PDF/Image):"}
+                </label>
                 <input 
                     id="file-upload"
                     type="file" 
@@ -235,14 +365,14 @@ const DocumentAnalyzer = () => {
 
             <button 
                 onClick={handleAnalyze} 
-                disabled={loading || !file || generating}
+                disabled={loading || (!file && !targetFormId) || generating}
                 style={{
                     ...styles.button,
-                    opacity: (loading || !file || generating) ? 0.6 : 1,
-                    cursor: (loading || !file || generating) ? 'not-allowed' : 'pointer'
+                    opacity: (loading || (!file && !targetFormId) || generating) ? 0.6 : 1,
+                    cursor: (loading || (!file && !targetFormId) || generating) ? 'not-allowed' : 'pointer'
                 }}
             >
-                {loading ? 'Analyzing...' : 'Analyze & Auto-fill'}
+                {loading ? 'Processing...' : (targetFormId && !file ? 'Auto-fill from Profile' : 'Analyze & Auto-fill')}
             </button>
 
             {error && (
@@ -253,10 +383,17 @@ const DocumentAnalyzer = () => {
 
             {result && (
                 <div style={styles.resultContainer}>
-                    <div style={styles.summaryBox}>
-                        <h3 style={styles.heading}>Summary</h3>
-                        <p>{result.summary}</p>
-                    </div>
+                    {targetForm && targetForm.sections && (
+                        <div style={styles.summaryBox}>
+                            <h3 style={styles.heading}>Form Guide</h3>
+                            {targetForm.sections.map(sec => (
+                                <div key={sec.id} style={{marginBottom: '1rem'}}>
+                                    <strong style={{color: '#2c3e50'}}>{sec.title}</strong>
+                                    <p style={{margin: '0.2rem 0', fontSize: '0.9rem', color: '#7f8c8d'}}>{sec.description || "No specific instructions."}</p>
+                                </div>
+                            ))}
+                        </div>
+                    )}
 
                     <h3 style={styles.heading}>Form Fields</h3>
                     {result.fields && result.fields.length > 0 ? (
@@ -274,14 +411,14 @@ const DocumentAnalyzer = () => {
                                         placeholder={`Enter ${field.label}`}
                                         style={{
                                             ...styles.fieldInput,
-                                            borderColor: validationErrors[field.key] ? '#e74c3c' : (field.status === 'filled' ? '#2ecc71' : '#cbd5e0'),
-                                            backgroundColor: field.status === 'filled' ? '#f0fff4' : '#fff'
+                                            borderColor: validationErrors[field.key] ? '#e74c3c' : (field.value ? '#2ecc71' : '#cbd5e0'),
+                                            backgroundColor: field.value ? '#f0fff4' : '#fff'
                                         }}
                                     />
                                     {validationErrors[field.key] && (
                                         <div style={styles.validationError}>{validationErrors[field.key]}</div>
                                     )}
-                                    <small style={{fontSize: '0.75rem', color: '#aaa'}}>{field.key}</small>
+                                    {field.section && <small style={{fontSize: '0.75rem', color: '#3498db', display: 'block', marginTop: '4px'}}>{field.section}</small>}
                                 </div>
                             ))}
                             
@@ -315,11 +452,6 @@ const DocumentAnalyzer = () => {
                     ) : (
                         <p>No specific fields detected.</p>
                     )}
-                    
-                    <details style={{marginTop: '2rem'}}>
-                        <summary style={{cursor: 'pointer', color: '#888'}}>View Raw Extracted Text</summary>
-                        <pre style={styles.pre}>{result.raw_text}</pre>
-                    </details>
                 </div>
             )}
         </div>
@@ -338,11 +470,39 @@ const styles = {
         color: '#333',
         fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'
     },
+    headerRow: {
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: '0.5rem'
+    },
     title: {
         marginTop: 0,
-        marginBottom: '0.5rem',
+        marginBottom: 0,
         fontSize: '1.8rem',
         color: '#1a202c'
+    },
+    previewButton: {
+        backgroundColor: '#edf2f7',
+        color: '#2d3748',
+        border: 'none',
+        padding: '0.5rem 1rem',
+        borderRadius: '6px',
+        cursor: 'pointer',
+        fontWeight: '600',
+        fontSize: '0.9rem'
+    },
+    previewContainer: {
+        marginBottom: '2rem',
+        border: '1px solid #e2e8f0',
+        borderRadius: '8px',
+        overflow: 'hidden',
+        height: '500px'
+    },
+    iframe: {
+        width: '100%',
+        height: '100%',
+        border: 'none'
     },
     subtitle: {
         color: '#718096',
@@ -423,7 +583,7 @@ const styles = {
         border: '1px solid #cbd5e0',
         borderRadius: '4px',
         fontSize: '1rem',
-        color: '#333' // Ensure text is dark against light background
+        color: '#333'
     },
     badge: {
         backgroundColor: '#c6f6d5',

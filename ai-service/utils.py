@@ -1,6 +1,7 @@
 import google.generativeai as genai
 import os
 import json
+from dateutil import parser # New import
 
 # Configure Gemini API
 def configure_gemini():
@@ -91,14 +92,21 @@ Document Text:
 """
     return prompt
 
-def call_gemini_api(model, prompt: str) -> dict:
+def call_gemini_api(model, prompt: str, image=None) -> dict:
     """
     Calls the Gemini API with the constructed prompt and parses the JSON response.
+    Can optionally include an image for multimodal analysis.
+    Normalizes date formats in the 'fields' array to YYYY-MM-DD.
     """
     try:
-        response = model.generate_content(prompt)
-        # Sanitize response (remove markdown code blocks if present)
+        content = [prompt]
+        if image:
+            content.append(image)
+            
+        response = model.generate_content(content)
         text = response.text.strip()
+        
+        # Sanitize response (remove markdown code blocks if present)
         if text.startswith("```json"):
             text = text[7:]
         if text.startswith("```"):
@@ -106,9 +114,32 @@ def call_gemini_api(model, prompt: str) -> dict:
         if text.endswith("```"):
             text = text[:-3]
             
-        return json.loads(text)
+        ai_response = json.loads(text)
+
+        # --- Date Normalization Logic ---
+        if 'fields' in ai_response and isinstance(ai_response['fields'], list):
+            for field in ai_response['fields']:
+                key = field.get('key', '').lower()
+                label = field.get('label', '').lower()
+                value = field.get('value')
+
+                # Heuristic to identify date fields
+                is_date_field = any(keyword in key for keyword in ['date', 'birth', 'dob']) or \
+                                any(keyword in label for keyword in ['date', 'birth', 'dob'])
+
+                if is_date_field and value:
+                    try:
+                        # Attempt to parse the date and reformat to YYYY-MM-DD
+                        parsed_date = parser.parse(str(value))
+                        field['value'] = parsed_date.strftime('%Y-%m-%d')
+                    except (parser.ParserError, TypeError, ValueError):
+                        # If parsing fails, keep the original value or log a warning
+                        print(f"Warning: Could not parse date value '{value}' for field '{label}'")
+                        pass # Keep original value if unparseable
+        # --- End Date Normalization Logic ---
+
+        return ai_response
     except json.JSONDecodeError as e:
-        # Fallback or detailed error logging
         print(f"LLM Raw Response: {response.text}")
         raise ValueError(f"LLM did not return valid JSON: {e}")
     except Exception as e:

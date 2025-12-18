@@ -18,14 +18,15 @@ class GovernmentFormSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = GovernmentForm
-        fields = ['id', 'form_id', 'title', 'description', 'version', 'sections']
+        fields = ['id', 'form_id', 'title', 'description', 'version', 'sections', 'pdf_template']
 
 class UserSubmissionSerializer(serializers.ModelSerializer):
     form_title = serializers.CharField(source='form.title', read_only=True)
+    form_form_id = serializers.CharField(source='form.form_id', read_only=True)
 
     class Meta:
         model = UserSubmission
-        fields = ['id', 'user', 'form', 'form_title', 'data', 'status', 'created_at', 'updated_at']
+        fields = ['id', 'user', 'form', 'form_title', 'form_form_id', 'data', 'status', 'created_at', 'updated_at']
         read_only_fields = ['user', 'created_at', 'updated_at']
 
     def create(self, validated_data):

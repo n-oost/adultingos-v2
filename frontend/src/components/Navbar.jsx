@@ -27,8 +27,8 @@ const Navbar = () => {
             <ul style={styles.links}>
                 <li><Link to="/" style={styles.link}>Home</Link></li>
                 <li><Link to="/analyze-document" style={styles.link}>Assistant</Link></li>
+                <li><Link to="/search" style={styles.link}>Search</Link></li>
                 <li><Link to="/profile" style={styles.link}>Profile</Link></li>
-                <li><Link to="/forms/TEST001" style={styles.link}>Test Form</Link></li> {/* New link */}
             </ul>
             <div style={styles.auth}>
                 <button onClick={handleLogout} style={styles.button}>Logout</button>
